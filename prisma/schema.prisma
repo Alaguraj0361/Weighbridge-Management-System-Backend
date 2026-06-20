@@ -1,0 +1,152 @@
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  ADMIN
+  OPERATOR
+}
+
+enum Status {
+  ACTIVE
+  INACTIVE
+}
+
+enum WeighmentStatus {
+  PENDING
+  COMPLETED
+}
+
+enum PaidStatus {
+  PAID
+  UNPAID
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  password  String
+  name      String
+  role      Role     @default(OPERATOR)
+  status    Status   @default(ACTIVE)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  weighments Weighment[]
+  auditLogs  AuditLog[]
+  
+  @@map("users")
+}
+
+model Customer {
+  id        Int      @id @default(autoincrement())
+  name      String
+  mobile    String
+  address   String
+  gstNumber String
+  email     String
+  status    Status   @default(ACTIVE)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  vehicles   Vehicle[]
+  weighments Weighment[]
+  invoices   Invoice[]
+
+  @@map("customers")
+}
+
+model Vehicle {
+  id            Int      @id @default(autoincrement())
+  vehicleNumber String   @unique
+  driverName    String
+  driverMobile  String
+  vehicleType   String
+  customerId    Int
+  customer      Customer @relation(fields: [customerId], references: [id])
+  status        Status   @default(ACTIVE)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("vehicles")
+}
+
+model Weighment {
+  id            Int             @id @default(autoincrement())
+  slipNumber    String          @unique
+  vehicleNumber String
+  customerId    Int
+  customer      Customer        @relation(fields: [customerId], references: [id])
+  material      String
+  grossWeight   Float
+  tareWeight    Float?
+  netWeight     Float?
+  grossDateTime DateTime        @default(now())
+  tareDateTime  DateTime?
+  status        WeighmentStatus @default(PENDING)
+  operatorId    Int
+  operator      User            @relation(fields: [operatorId], references: [id])
+  
+  // Billing details (saved when completed)
+  charge        Float?
+  gstRate       Float?
+  gstAmount     Float?
+  totalAmount   Float?
+  invoiceId     Int?
+  invoice       Invoice?        @relation(fields: [invoiceId], references: [id])
+  
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@map("weighments")
+}
+
+model Invoice {
+  id            Int        @id @default(autoincrement())
+  invoiceNumber String     @unique
+  customerId    Int
+  customer      Customer   @relation(fields: [customerId], references: [id])
+  subTotal      Float
+  gstRate       Float
+  gstAmount     Float
+  totalAmount   Float
+  paidStatus    PaidStatus @default(UNPAID)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  weighments    Weighment[]
+
+  @@map("invoices")
+}
+
+model CompanySetting {
+  id              Int      @id @default(1)
+  companyName     String
+  gstNumber       String
+  address         String
+  phone           String
+  logoUrl         String?
+  weighmentCharge Float    @default(100.0)
+  gstPercentage   Float    @default(18.0)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@map("company_settings")
+}
+
+model AuditLog {
+  id        Int      @id @default(autoincrement())
+  userId    Int?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  details   String   @db.Text
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  @@map("audit_logs")
+}
